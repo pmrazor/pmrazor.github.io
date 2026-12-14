@@ -171,7 +171,6 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
       { type: 'image', src: kaArticle, alt: '기사 상세 화면: 성향별 요약 탭과 정치 성향별 언급도 막대' },
     ],
     links: [
-      { label: 'vpoint.co.kr', url: 'https://vpoint.co.kr' },
       { label: 'GitHub · FE', url: 'https://github.com/pmrazor/K-Allside-FE' },
       { label: 'GitHub · AI', url: 'https://github.com/pmrazor/K-Allside-AI' },
     ],
