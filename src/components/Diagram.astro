@@ -1,0 +1,78 @@
+---
+import type { Diagram } from '../data/projects';
+
+interface Props {
+  diagram: Diagram;
+  compact?: boolean;
+}
+
+const { diagram, compact = false } = Astro.props;
+const NW = 140;
+const NH = 60;
+const label = `${diagram.title}: ` + diagram.nodes.map((n) => n.label).join(', ');
+---
+
+<figure class:list={['diagram', { compact }]}>
+  <figcaption class="cap">{diagram.title}</figcaption>
+  <div class="scroll">
+    <svg viewBox={`0 0 ${diagram.width} ${diagram.height}`} role="img" aria-label={label}>
+      {diagram.edges.map((e) => <path class="wire" d={e.d} />)}
+      {diagram.edges.map((e, i) => (
+        <path class="pulse" d={e.d} pathLength="100" style={`animation-delay:${(i * 0.45).toFixed(2)}s`} />
+      ))}
+      {diagram.edges.filter((e) => e.both).map((e, i) => (
+        <path class="pulse back" d={e.d} pathLength="100" style={`animation-delay:${(1.3 + i * 0.4).toFixed(2)}s`} />
+      ))}
+      {diagram.nodes.map((n) => {
+        const w = n.w ?? NW;
+        const h = n.h ?? NH;
+        const cx = n.x + w / 2;
+        return (
+          <g class:list={['node', { core: n.core }]}>
+            <rect x={n.x} y={n.y} width={w} height={h} rx="10" />
+            <text class="label" x={cx} y={n.y + (n.sub ? 26 : h / 2 + 5)} text-anchor="middle">{n.label}</text>
+            {n.sub && <text class="sub" x={cx} y={n.y + 45} text-anchor="middle">{n.sub}</text>}
+          </g>
+        );
+      })}
+    </svg>
+  </div>
+</figure>
+
+<style>
+  .diagram {
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: clamp(16px, 2.4vw, 28px);
+    display: grid;
+    gap: 16px;
+  }
+  .cap { font-size: 14px; color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 560px; height: auto; }
+  .compact svg { min-width: 520px; }
+
+  .wire { fill: none; stroke: color-mix(in srgb, var(--muted) 45%, transparent); stroke-width: 1.5; }
+  .pulse {
+    fill: none; stroke: var(--acc-vivid); stroke-width: 2.6; stroke-linecap: round;
+    stroke-dasharray: 9 100; stroke-dashoffset: 109;
+    animation: flow 2.8s linear infinite;
+  }
+  .pulse.back { animation-name: flow-back; opacity: .55; }
+  @keyframes flow { from { stroke-dashoffset: 109; } to { stroke-dashoffset: 0; } }
+  @keyframes flow-back { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 109; } }
+
+  .node rect { fill: var(--node); stroke: var(--line); stroke-width: 1.5; }
+  .node.core rect { fill: var(--ink); stroke: var(--ink); }
+  .label { font-family: var(--f-sans); font-size: 15px; font-weight: 600; fill: var(--ink); }
+  .sub { font-family: var(--f-sans); font-size: 11.5px; fill: var(--muted); }
+  .core .label { fill: var(--bg); }
+  .core .sub { fill: color-mix(in srgb, var(--bg) 70%, var(--acc)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pulse { stroke-dasharray: none; opacity: .5; }
+    .pulse.back { display: none; }
+  }
+</style>

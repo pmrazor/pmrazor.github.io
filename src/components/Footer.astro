@@ -1,0 +1,25 @@
+---
+const year = new Date().getFullYear();
+---
+
+<footer class="footer">
+  <div class="wrap row">
+    <span>© {year} 이현석</span>
+    <span class="links">
+      <a class="draw" href="mailto:hslee1659@naver.com">hslee1659@naver.com</a>
+      <a class="draw" href="https://github.com/pmrazor" rel="noopener" target="_blank">GitHub</a>
+    </span>
+  </div>
+</footer>
+
+<style>
+  .footer { border-top: 1px solid var(--line); margin-top: clamp(64px, 10vw, 120px); }
+  .row {
+    display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between;
+    padding-block: 28px calc(28px + env(safe-area-inset-bottom, 0px));
+    font-size: 14px; color: var(--muted);
+  }
+  .links { display: flex; gap: 20px; }
+  .links a { display: inline-block; padding-block: 10px; margin-block: -10px; }
+  .links a:hover { color: var(--ink); }
+</style>
