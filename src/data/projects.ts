@@ -1,5 +1,8 @@
 import type { ImageMetadata } from 'astro';
 
+import tlHome from '../assets/projects/tlounge/screen-home.jpg';
+import tlProfile from '../assets/projects/tlounge/screen-profile.jpg';
+import tlTraffic from '../assets/projects/tlounge/cloudflare-traffic.jpg';
 import kaMain from '../assets/projects/k-allside/screen-main.jpg';
 import kaArticle from '../assets/projects/k-allside/screen-article.jpg';
 import kaConservative from '../assets/projects/k-allside/screen-m-conservative.jpg';
@@ -79,6 +82,113 @@ export interface Project {
 }
 
 export const projects: Project[] = [
+  {
+    slug: 'tlounge',
+    name: 'TEKKEN LOUNGE LIVE',
+    period: '2026.08 –',
+    team: '1인 개발 · 운영 중',
+    summary: '철권 8 플레이어의 전적과 상대 정보, 실시간 캐릭터 통계를 보여주는 팬 서비스',
+    role: ['기획', '백엔드', '프론트엔드', '인프라', '운영'],
+    stack: ['Rust', 'axum', 'tokio', 'PostgreSQL', 'sqlx', 'Redis', 'Docker', 'GitHub Actions', 'Oracle Cloud', 'Cloudflare Tunnel', 'Next.js', 'Cloudflare Workers', 'Turnstile'],
+    facts: [
+      { label: '주간 순방문자', value: '약 2.4천 명' },
+      { label: '주간 요청', value: '약 30만 건' },
+      { label: '형태', value: '1인 운영' },
+    ],
+    overview: [
+      '철권 8 플레이어가 자기 전적과 상대 정보를 찾아보고, 지금 어떤 캐릭터가 많이 쓰이고 잘 이기는지 실시간으로 확인하는 비공식 팬 사이트입니다. 혼자 기획하고 만들어 운영하고 있으며, Cloudflare 기준 일주일에 약 2.4천 명이 방문하고 약 30만 건의 요청을 처리합니다.',
+      '플레이어 검색과 프로필, 상대 전적, 캐릭터 픽률·승률과 레이팅 분포 같은 통계를 한 서비스에서 다룹니다. 한국어, 영어, 일본어를 지원합니다.',
+    ],
+    work: [
+      {
+        title: '전적 조회와 통계 API',
+        body: '게임 서버와 커뮤니티 매치 데이터베이스에서 프로필·리플레이·매치 기록을 받아 PostgreSQL에 쌓고, 캐릭터 픽률·승률, 레이팅 등급 분포, 동시 접속 같은 통계를 1분마다 다시 계산해 Redis에 올려 둡니다. 데이터 성격에 따라 캐시 기간을 2분에서 30일까지 나눠, 같은 요청이 외부 서버로 반복해서 나가지 않게 했습니다.',
+      },
+      {
+        title: '인증',
+        body: '프로필 소유 인증과 JWT 로그인을 붙여, 유저가 본인 프로필을 등록하고 라이벌을 관리할 수 있게 했습니다.',
+      },
+      {
+        title: '인프라',
+        body: 'API 서버는 GitHub Actions로 Docker 이미지를 만들어 Oracle Cloud에서 돌리고, 데이터베이스는 개인 NAS에 두고 Cloudflare Tunnel로 안전하게 연결했습니다. 프론트엔드는 Next.js를 Cloudflare Workers에 배포했습니다.',
+      },
+    ],
+    challenges: [
+      {
+        title: '비인가 크롤링 트래픽 막기',
+        body: '서비스를 운영하던 중 비인가 프로그램이 플레이어 정보를 대량으로 긁어 가면서, 그 요청이 그대로 게임 서버 조회로 이어지는 트래픽이 생겼습니다. 이미 캐시에 있는 조회는 외부로 나가지 않는다는 점에 착안해, 캐시에 없는 신규 조회에만 IP별 호출 횟수 제한(1분 10회)을 걸었습니다. 새 ID를 순서대로 훑는 크롤러는 매번 캐시 미스라 금방 걸리고, 이미 알려진 플레이어를 다시 보는 일반 유저는 영향을 받지 않습니다. 이어서 검색과 프로필 조회에 Cloudflare Turnstile을 붙이고, 응답 토큰을 서버에서 Cloudflare에 직접 검증해 사람이 아닌 요청을 앞단에서 걸러냈습니다.',
+        code: {
+          lang: 'rust',
+          file: 'src/routes/polaris.rs · src/polaris/cache.rs (발췌, 로깅·에러 변환 생략)',
+          source: `/// 캐시 미스로 실제 게임 서버 조회가 발생할 때만 적용하는 IP별 레이트리밋.
+/// 캐시 히트(이미 알려진 유저 재조회)는 여기 안 걸립니다.
+/// 반대로 계속 새로운 ID를 순서대로 긁는 패턴은 매번 캐시 미스라 금방 걸립니다.
+const PROFILE_LOOKUP_RATE_LIMIT: u64 = 10;
+const PROFILE_LOOKUP_RATE_WINDOW_SECS: u64 = 60;
+
+pub(crate) async fn check_profile_lookup_rate_limit(state: &AppState, ip: &str) -> Result<(), AppError> {
+    let allowed = state
+        .cache
+        .check_rate_limit(
+            &format!("ratelimit:profile-lookup:{ip}"),
+            PROFILE_LOOKUP_RATE_LIMIT,
+            PROFILE_LOOKUP_RATE_WINDOW_SECS,
+        )
+        .await?;
+
+    if !allowed {
+        return Err(AppError::TooManyRequests(format!(
+            "너무 자주 호출됐습니다. {PROFILE_LOOKUP_RATE_WINDOW_SECS}초에 \\
+             {PROFILE_LOOKUP_RATE_LIMIT}번까지만 가능합니다."
+        )));
+    }
+    Ok(())
+}
+
+/// 고정 윈도우(fixed window) 방식 레이트리밋.
+/// INCR로 카운트를 올리고, 이 윈도우의 첫 호출(count==1)일 때만 TTL을 겁니다.
+pub async fn check_rate_limit(&self, key: &str, limit: u64, window_secs: u64) -> Result<bool, AppError> {
+    let mut conn = self.conn.clone();
+    let count: u64 = conn.incr(key, 1).await?;
+    if count == 1 {
+        conn.expire::<_, ()>(key, window_secs as i64).await?;
+    }
+    Ok(count <= limit)
+}`,
+        },
+      },
+      {
+        title: '메모리와 성능 문제로 백엔드를 Rust로 이전',
+        body: '처음에는 FastAPI로 만들었지만, 메모리 사용량과 응답 성능을 줄이기 위해 Rust(axum)로 옮기기로 했습니다. 한 번에 갈아엎지 않고 세션 유지 기능부터 시작해 하나씩 옮겼고, Rust는 아직 배워 가는 중이라 기존 Python 코드의 동작과 저장 형식을 그대로 맞추는 것을 기준으로 삼았습니다.',
+      },
+    ],
+    diagram: {
+      title: '요청과 데이터가 흐르는 길',
+      width: 720,
+      height: 250,
+      nodes: [
+        { x: 110, y: 30, label: '웹', sub: 'Next.js · Workers' },
+        { x: 290, y: 30, label: 'API 서버', sub: 'Rust · Oracle Cloud', core: true },
+        { x: 470, y: 30, label: '외부 데이터', sub: '게임 서버 · 매치 DB' },
+        { x: 110, y: 170, label: 'Turnstile', sub: '봇 확인' },
+        { x: 290, y: 170, label: 'Redis', sub: '통계 · 캐시 · 호출 제한' },
+        { x: 470, y: 170, label: 'PostgreSQL', sub: 'NAS · CF Tunnel' },
+      ],
+      edges: [
+        { d: 'M250 60 H290', both: true },
+        { d: 'M430 60 H470' },
+        { d: 'M180 90 V170' },
+        { d: 'M360 90 V170' },
+        { d: 'M410 90 V120 H540 V170' },
+      ],
+    },
+    media: [
+      { type: 'image', src: tlTraffic, alt: 'Cloudflare 트래픽 화면(12월 8일~15일): 고유 방문자 2.43k, 총 요청 305.03k, 캐시 비율 33.96%' },
+      { type: 'image', src: tlProfile, alt: '플레이어 프로필 화면: 랭크 진행 막대, 철권력과 능력치 레이더 차트', half: true },
+      { type: 'image', src: tlHome, alt: '홈 화면: 동시 접속자, 실시간 캐릭터 픽률·승률 TOP 5, 레이팅 등급과 계급 분포 차트', half: true },
+    ],
+    links: [{ label: 'tlounge.live', url: 'https://tlounge.live' }],
+  },
   {
     slug: 'k-allside',
     name: 'K-Allside',
@@ -172,6 +282,7 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
     ],
     links: [
       { label: 'GitHub · FE', url: 'https://github.com/pmrazor/K-Allside-FE' },
+      { label: 'GitHub · BE', url: 'https://github.com/pmrazor/K-Allside-BE-Workers' },
       { label: 'GitHub · AI', url: 'https://github.com/pmrazor/K-Allside-AI' },
     ],
   },
@@ -276,7 +387,7 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
       { type: 'image', src: wdArch, alt: 'WELL-DONE 전체 아키텍처: EC2 위 프론트엔드, 백엔드, ROS 브릿지, 배포 구성', paper: true },
       { type: 'image', src: wdYolo, alt: '시뮬레이터 속 팔레트 위 상품을 YOLO가 인식한 검증 결과', contain: true, paper: true },
     ],
-    links: [],
+    links: [{ label: 'GitHub', url: 'https://github.com/MorganJH-Kim/WellDone' }],
   },
   {
     slug: 'turkey-games',
@@ -337,7 +448,7 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
       { type: 'image', src: tgLogo, alt: 'Turkey Games 로고: 주사위를 든 칠면조', contain: true },
       { type: 'image', src: tgArch, alt: 'Turkey Games 아키텍처: Electron·React 화면, FastAPI, AI 모델, Spring Boot와 PostgreSQL 인프라', contain: true, paper: true },
     ],
-    links: [],
+    links: [{ label: 'GitHub', url: 'https://github.com/pmrazor/Turkey-Games' }],
   },
   {
     slug: 'weddie',
@@ -399,7 +510,7 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
       },
       { type: 'image', src: wdClusters, alt: '추천에 쓰인 사용자 성향 클러스터링 결과(3차원 PCA)', contain: true, paper: true },
     ],
-    links: [],
+    links: [{ label: 'GitHub', url: 'https://github.com/pmrazor/WEDDIE' }],
   },
 ];
 

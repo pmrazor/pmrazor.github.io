@@ -30,7 +30,7 @@ const { project } = Astro.props;
       {project ? (
         <div class="text">
           <p class="eyebrow"><span class="dot"></span>이현석 포트폴리오 · {project.period}</p>
-          <h1 class="name">{project.name}</h1>
+          <h1 class:list={['name', { long: project.name.length > 12 }]}>{project.name}</h1>
           <p class="summary">{project.summary}</p>
           <p class="foot"><span>{project.role.slice(0, 3).join(' · ')}</span><span class="domain">pmrazor.github.io</span></p>
         </div>
@@ -66,6 +66,7 @@ const { project } = Astro.props;
   .thesis { margin-top: auto; font-size: 84px; line-height: 1.14; letter-spacing: -0.045em; font-weight: 700; }
   .thesis em { font-style: normal; color: #4f86f7; }
   .name { margin-top: auto; font-size: 112px; line-height: 1; letter-spacing: -0.05em; font-weight: 700; }
+  .name.long { font-size: 84px; }
   .summary { margin-top: 28px; font-size: 34px; line-height: 1.45; letter-spacing: -0.02em; color: #3d3d3d; font-weight: 500; max-width: 28ch; }
   .foot {
     margin-top: auto; padding-top: 28px; border-top: 2px solid #171717;
