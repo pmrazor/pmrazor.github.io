@@ -73,7 +73,12 @@ const { project: p, next } = Astro.props;
           {p.challenges.map((c) => (
             <li>
               <h3>{c.title}</h3>
-              <p>{c.body}</p>
+              <dl class="steps">
+                <div><dt>문제</dt><dd>{c.problem}</dd></div>
+                {c.cause && <div><dt>원인</dt><dd>{c.cause}</dd></div>}
+                <div><dt>해결</dt><dd>{c.solution}</dd></div>
+                <div class="result"><dt>결과</dt><dd>{c.result}</dd></div>
+              </dl>
               {c.code && (
                 <figure class="code">
                   <figcaption class="mono">{c.code.file}</figcaption>
@@ -221,6 +226,15 @@ const { project: p, next } = Astro.props;
   .play-icon svg { margin-left: 3px; }
   .play:hover .play-icon { transform: scale(1.06); }
   .play:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+
+  /* 문제 해결: 문제 → 원인 → 해결 → 결과 */
+  .steps { margin: 4px 0 0; display: grid; max-width: 72ch; }
+  .steps div { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .steps dt { font-size: 14px; font-weight: 600; color: var(--muted); padding-top: 2px; }
+  .steps dd { margin: 0; color: var(--muted); }
+  .steps .result dt { color: var(--acc); }
+  .steps .result dd { color: var(--ink); font-weight: 500; }
+  @media (max-width: 480px) { .steps div { grid-template-columns: 1fr; gap: 4px; } }
 
   /* 코드 조각 */
   .work.wide { max-width: none; }

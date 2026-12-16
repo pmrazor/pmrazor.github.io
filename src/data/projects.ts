@@ -73,7 +73,15 @@ export interface Project {
   overview: string[];
   work: { title: string; body: string }[];
   /** 상세 페이지의 '문제 해결' 단락. code는 저장소의 실제 코드에서 발췌합니다. */
-  challenges?: { title: string; body: string; code?: { lang: string; file: string; source: string } }[];
+  challenges?: {
+    title: string;
+    problem: string;
+    /** 근거가 있을 때만 채웁니다 */
+    cause?: string;
+    solution: string;
+    result: string;
+    code?: { lang: string; file: string; source: string };
+  }[];
   diagram: Diagram;
   /** 자료 칸 위에 붙는 한 줄 안내 (예: 예시 데이터로 재현한 화면) */
   mediaNote?: string;
@@ -85,15 +93,15 @@ export const projects: Project[] = [
   {
     slug: 'tlounge',
     name: 'TEKKEN LOUNGE LIVE',
-    period: '2026.08 –',
+    period: '2026.08 – 현재',
     team: '1인 개발 · 운영 중',
     summary: '철권 8 플레이어의 전적과 상대 정보, 실시간 캐릭터 통계를 보여주는 팬 서비스',
     role: ['기획', '백엔드', '프론트엔드', '인프라', '운영'],
-    stack: ['Rust', 'axum', 'tokio', 'PostgreSQL', 'sqlx', 'Redis', 'Docker', 'GitHub Actions', 'Oracle Cloud', 'Cloudflare Tunnel', 'Next.js', 'Cloudflare Workers', 'Turnstile'],
+    stack: ['Rust', 'axum', 'tokio', 'PostgreSQL', 'sqlx', 'Redis', 'Docker', 'GitHub Actions', 'Jenkins', 'Portainer', 'Oracle Cloud', 'Cloudflare Tunnel', 'Next.js', 'Cloudflare Workers', 'Turnstile'],
     facts: [
       { label: '주간 순방문자', value: '약 2.4천 명' },
       { label: '주간 요청', value: '약 30만 건' },
-      { label: '형태', value: '1인 운영' },
+      { label: '서버 메모리', value: '600MB → 80MB' },
     ],
     overview: [
       '철권 8 플레이어가 자기 전적과 상대 정보를 찾아보고, 지금 어떤 캐릭터가 많이 쓰이고 잘 이기는지 실시간으로 확인하는 비공식 팬 사이트입니다. 혼자 기획하고 만들어 운영하고 있으며, Cloudflare 기준 일주일에 약 2.4천 명이 방문하고 약 30만 건의 요청을 처리합니다.',
@@ -110,13 +118,20 @@ export const projects: Project[] = [
       },
       {
         title: '인프라',
-        body: 'API 서버는 GitHub Actions로 Docker 이미지를 만들어 Oracle Cloud에서 돌리고, 데이터베이스는 개인 NAS에 두고 Cloudflare Tunnel로 안전하게 연결했습니다. 프론트엔드는 Next.js를 Cloudflare Workers에 배포했습니다.',
+        body: 'API 서버는 Oracle Cloud에서 Docker로 돌리고, PostgreSQL은 집에 둔 서버(SSD)에서 돌리며 Cloudflare Tunnel로 외부에 포트를 열지 않고 연결했습니다. 프론트엔드는 Next.js를 Cloudflare Workers에 배포했습니다.',
+      },
+      {
+        title: '배포와 운영',
+        body: 'main 브랜치에 올리면 GitHub Actions가 Docker 이미지를 만들어 GHCR에 올리고, Jenkins가 새 이미지를 서버에 반영합니다. 데이터베이스는 매일 한 번 백업해 DB 서버와 분리된 NAS의 하드디스크에 보관합니다. 서버 상태는 Portainer에서 컨테이너별 자원 사용량과 로그로 확인합니다.',
       },
     ],
     challenges: [
       {
         title: '비인가 크롤링 트래픽 막기',
-        body: '서비스를 운영하던 중 비인가 프로그램이 플레이어 정보를 대량으로 긁어 가면서, 그 요청이 그대로 게임 서버 조회로 이어지는 트래픽이 생겼습니다. 이미 캐시에 있는 조회는 외부로 나가지 않는다는 점에 착안해, 캐시에 없는 신규 조회에만 IP별 호출 횟수 제한(1분 10회)을 걸었습니다. 새 ID를 순서대로 훑는 크롤러는 매번 캐시 미스라 금방 걸리고, 이미 알려진 플레이어를 다시 보는 일반 유저는 영향을 받지 않습니다. 이어서 검색과 프로필 조회에 Cloudflare Turnstile을 붙이고, 응답 토큰을 서버에서 Cloudflare에 직접 검증해 사람이 아닌 요청을 앞단에서 걸러냈습니다.',
+        problem: '어느 순간 사이트 반응이 느려져 Portainer에서 컨테이너 상태를 보니 네트워크 사용량이 비정상적으로 튀고 있었고, 로그를 확인해 보니 비인가 프로그램이 10초에 20번꼴(1분에 약 120번)로 플레이어 정보를 긁어 가고 있었습니다. 새 ID를 차례로 훑는 방식이라 요청마다 캐시에 없었고, 전부 게임 서버 조회로 이어졌습니다.',
+        cause: '이미 본 플레이어는 캐시로 답하므로 외부 부담이 없습니다. 부담이 되는 건 캐시에 없는 신규 조회뿐이었습니다.',
+        solution: '캐시에 없는 신규 조회에만 IP별 호출 횟수 제한(60초에 10번)을 걸었습니다. 방식은 Redis 명령 두 개로 끝나는 고정 윈도우를 골랐습니다. 고정 윈도우는 구간 경계에서 순간적으로 한도의 두 배 가까이 통과할 수 있지만, 한도를 넘긴 IP의 이후 요청까지 함께 거절하게 해서 실제 영향이 작다고 판단했습니다. 사용량을 정확히 세야 하는 리플레이 이용 한도에는 슬라이딩 윈도우를 따로 썼습니다. 이어서 검색과 프로필 조회에 Cloudflare Turnstile을 붙이고, 응답 토큰을 서버에서 Cloudflare에 직접 검증했습니다.',
+        result: '그 속도의 크롤러는 5초 남짓이면 한도에 걸려, IP 하나가 게임 서버로 보낼 수 있는 신규 조회가 분당 약 120번에서 최대 10번으로 묶였습니다. 이미 알려진 플레이어를 다시 보는 일반 유저는 영향을 받지 않습니다.',
         code: {
           lang: 'rust',
           file: 'src/routes/polaris.rs · src/polaris/cache.rs (발췌, 로깅·에러 변환 생략)',
@@ -159,7 +174,9 @@ pub async fn check_rate_limit(&self, key: &str, limit: u64, window_secs: u64) ->
       },
       {
         title: '메모리와 성능 문제로 백엔드를 Rust로 이전',
-        body: '처음에는 FastAPI로 만들었지만, 메모리 사용량과 응답 성능을 줄이기 위해 Rust(axum)로 옮기기로 했습니다. 한 번에 갈아엎지 않고 세션 유지 기능부터 시작해 하나씩 옮겼고, Rust는 아직 배워 가는 중이라 기존 Python 코드의 동작과 저장 형식을 그대로 맞추는 것을 기준으로 삼았습니다.',
+        problem: '처음 FastAPI로 만든 서버의 메모리가 약 600MB까지 올라가고 CPU 사용량도 높았습니다.',
+        solution: 'Rust(axum)로 옮기되 한 번에 다시 짜지 않고, 세션 유지 기능부터 하나씩 옮겼습니다. Rust는 아직 배워 가는 중이라 기존 Python 코드의 동작과 저장 형식을 그대로 맞추는 것을 기준으로 삼아, 옮긴 기능이 이전과 똑같이 동작하는지 확인하며 진행했습니다.',
+        result: '메모리가 약 80MB로 줄고 CPU 사용량도 낮아져, Oracle Cloud 무료 등급 서버에서도 무난하게 돌아가게 됐습니다.',
       },
     ],
     diagram: {
@@ -172,7 +189,7 @@ pub async fn check_rate_limit(&self, key: &str, limit: u64, window_secs: u64) ->
         { x: 470, y: 30, label: '외부 데이터', sub: '게임 서버 · 매치 DB' },
         { x: 110, y: 170, label: 'Turnstile', sub: '봇 확인' },
         { x: 290, y: 170, label: 'Redis', sub: '통계 · 캐시 · 호출 제한' },
-        { x: 470, y: 170, label: 'PostgreSQL', sub: 'NAS · CF Tunnel' },
+        { x: 470, y: 170, label: 'PostgreSQL', sub: '홈 서버 · CF Tunnel' },
       ],
       edges: [
         { d: 'M250 60 H290', both: true },
@@ -223,7 +240,9 @@ pub async fn check_rate_limit(&self, key: &str, limit: u64, window_secs: u64) ->
     challenges: [
       {
         title: '같은 기사를 두 번 분석하지 않는 파이프라인',
-        body: '여러 언론사 기사를 주기적으로 모으면 같은 기사가 계속 다시 들어옵니다. 언론사와 원본 기사 ID 조합에 유니크 제약을 걸어 한 번만 저장되게 하고, 분석할 기사는 아직 쓰지 않은 것 중에서 언론사마다 최신 20개씩 골라 한쪽 성향으로 쏠리지 않게 했습니다. 분석이 끝난 기사는 표시해 두어 LLM에 다시 보내지 않고, 외부 API 호출이 많은 만큼 응답 속도와 처리 효율을 보고 Gemini의 Flash 모델을 골랐습니다.',
+        problem: '여러 언론사 기사를 주기적으로 모으면 같은 기사가 계속 다시 들어와, 그대로 두면 같은 기사를 LLM에 여러 번 보내게 됩니다.',
+        solution: '중복 판단을 DB에 맡겨, 언론사와 원본 기사 ID 조합에 유니크 제약을 걸고 ON CONFLICT DO NOTHING으로 한 번만 저장했습니다. 분석할 기사는 아직 쓰지 않은 것 중에서 언론사마다 최신 20개씩 골라 한쪽 성향으로 쏠리지 않게 하고, 분석이 끝난 기사는 표시해 다시 보내지 않게 했습니다. 외부 API 호출이 많은 만큼 응답 속도와 처리 효율을 보고 Gemini의 Flash 모델을 골랐습니다.',
+        result: '같은 기사는 한 번만 저장되고 한 번만 분석되며, 분석에 쓰이는 기사가 특정 언론사에 몰리지 않습니다.',
         code: {
           lang: 'sql',
           file: 'K-Allside-AI/services/news_service.py (쿼리 발췌)',
@@ -324,11 +343,16 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
     challenges: [
       {
         title: '지원이 끝난 라이브러리 대신 직접 만든 브릿지',
-        body: '처음에는 Spring에서 rosbridge 웹소켓 클라이언트로 ROS에 바로 붙이려 했지만, 지원이 끝난 라이브러리라 쓰고 있던 ROS 버전과 맞지 않았습니다. 그래서 Python(rclpy)으로 브릿지를 직접 만들어 ROS와 Spring 사이를 HTTP로 잇고, 로봇 위치를 백엔드로 보내는 단방향 통신부터 시작해 명령 제어와 실시간 카메라 전송까지 넓혔습니다.',
+        problem: '처음에는 Spring에서 rosbridge 웹소켓 클라이언트로 ROS에 바로 붙이려 했습니다.',
+        cause: '쓰려던 라이브러리가 지원이 끝나, 프로젝트에서 쓰던 ROS 버전과 맞지 않았습니다.',
+        solution: 'Python(rclpy)으로 브릿지를 직접 만들어 ROS와 Spring 사이를 HTTP로 이었습니다. 로봇 위치를 백엔드로 보내는 단방향 통신부터 시작해, 명령 제어와 실시간 카메라 전송까지 차례로 넓혔습니다.',
+        result: '상태 수신 12개, 제어 명령 10개 경로를 다루는 브릿지가 완성돼, 웹에서 로봇 상태를 보고 명령을 내릴 수 있게 됐습니다.',
       },
       {
         title: '서로 다른 프로토콜 사이의 순서와 효율',
-        body: '위치처럼 작은 데이터는 JSON으로 직렬화하고, 카메라 이미지는 Base64로 인코딩해 보냈습니다. 양방향 통신 중 데이터가 꼬이는 문제는 타임스탬프 기반 순서 보장으로, 연결 끊김은 자동 재연결로 막았습니다. 카메라 전송 주기는 2fps에서 5fps로 조정하며 화면 반응과 부하를 맞췄고, 결국 실시간 카메라를 보며 로봇을 제어하는 양방향 시스템을 완성했습니다.',
+        problem: '위치처럼 작은 데이터와 카메라 이미지처럼 큰 데이터가 한 경로로 오가면서, 양방향 통신 중 데이터 순서가 꼬이거나 연결이 끊기는 문제가 생겼습니다.',
+        solution: '데이터 성격에 맞게 위치는 JSON으로 직렬화하고, 카메라 이미지는 Base64로 인코딩해 보냈습니다. 순서 꼬임은 타임스탬프 기반 순서 보장으로, 연결 끊김은 자동 재연결로 막았습니다. 카메라 전송 주기는 2fps로 시작해 여유가 있는 걸 확인한 뒤 5fps로 올렸습니다.',
+        result: '실시간 카메라 화면을 보며 로봇을 제어하는 양방향 시스템을 완성했습니다.',
         code: {
           lang: 'python',
           file: 'bridge/RosBridge_Modulized/handlers/topic_callbacks.py (발췌, 로깅·예외 처리 생략)',
@@ -419,7 +443,9 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
     challenges: [
       {
         title: '인식 정확도와 반응 속도 사이의 조율',
-        body: '주사위 인식 모델을 게임에 붙이면서 AI 팀은 고해상도 이미지로 정확도를 높이길 원했고, 프론트엔드 팀은 빠른 반응을 원했습니다. 백엔드 담당으로서 이미지 해상도와 모델 파라미터를 단계별로 바꾼 설정 몇 가지를 준비해 통합 테스트에서 함께 비교했습니다. 이미지 크기를 최적화하고 FastAPI 비동기 처리를 도입해, 정확도를 지키면서 2초 이내에 응답하도록 맞췄습니다.',
+        problem: '주사위 인식 모델을 게임에 붙이면서 AI 팀은 고해상도 이미지로 정확도를 높이길 원했고, 프론트엔드 팀은 빠른 반응을 원했습니다.',
+        solution: '백엔드 담당으로서 이미지 해상도와 모델 파라미터를 단계별로 바꾼 설정 몇 가지를 준비해, 통합 테스트에서 두 팀이 직접 비교하게 했습니다. 고른 설정에 맞춰 이미지 크기를 최적화하고 FastAPI 비동기 처리를 도입했습니다.',
+        result: '인식 정확도를 지키면서 2초 이내에 응답하도록 맞췄습니다. 응답 시간은 통합 테스트 중 스톱워치로 간이 측정했습니다.',
       },
     ],
     diagram: {
@@ -460,8 +486,8 @@ UPDATE media_news SET used = TRUE WHERE id = ANY($1::bigint[]);`,
     stack: ['Spring Boot', 'Spring Security', 'JPA', 'MySQL', 'JWT', 'OAuth2', 'MinIO', 'SSE', 'React', 'Vite', 'Docker', 'Jenkins', 'Nginx', 'EC2'],
     facts: [
       { label: '기간', value: '1개월' },
-      { label: '화면', value: '15개' },
       { label: 'API', value: '50여 개' },
+      { label: '커밋', value: '79개 · 팀 2위' },
     ],
     overview: [
       '예비 신랑신부를 위한 온라인 AI 스드메 플랜 추천 서비스입니다. 비슷한 나이대가 선택한 웨딩 서비스를 비교하고, 플래닝 업체들의 가격 비교와 추천을 받을 수 있습니다.',

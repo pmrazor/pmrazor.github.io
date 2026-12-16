@@ -5,10 +5,26 @@ import { projects } from '../data/projects';
 import profile from '../assets/profile.png';
 
 const strengths = [
-  { title: '불편을 찾아 푸는 습관', body: '주변의 불편한 문제에서 해결책을 찾고, 끝까지 해결하는 일을 좋아합니다.' },
-  { title: '인프라 도구에 대한 이해', body: 'Docker, Jenkins 같은 인프라 도구에 익숙하고, 서버를 안정적으로 운영하며 배포 파이프라인을 만드는 데 능숙합니다.' },
-  { title: '빠른 적응과 응용', body: '새로운 도구에 거부감이 적습니다. 처음 보는 개념도 비교적 빠르게 익혀 실제 서비스에 적용합니다.' },
+  {
+    title: '만들고 끝까지 운영합니다',
+    body: '만든 서비스를 실제 사용자 앞에서 운영하며, 생기는 문제를 직접 찾아 고칩니다.',
+    evidence: '기존 전적 사이트와 다른 화면을 만들고 싶어 혼자 시작한 서비스에 일주일에 약 2.4천 명이 방문합니다. 사이트가 느려진 것을 보고 로그에서 크롤링을 찾아, 캐시에 없는 신규 조회에만 호출 제한을 걸어 막았습니다.',
+    refs: ['tlounge'],
+  },
+  {
+    title: '배포와 운영 환경을 직접 구성합니다',
+    body: '코드를 올린 뒤 서버에 반영되기까지의 과정을 직접 만들고 관리합니다.',
+    evidence: 'GitHub Actions로 이미지를 만들고 Jenkins로 서버에 반영하는 배포를 구성했고, 집 서버의 DB는 Cloudflare Tunnel로 연결해 매일 별도 NAS에 백업합니다. 팀 프로젝트에서도 Jenkins 배포를 맡았습니다.',
+    refs: ['tlounge', 'weddie'],
+  },
+  {
+    title: '막히면 대안을 만들어 잇습니다',
+    body: '쓰려던 도구가 맞지 않으면, 필요한 부분을 직접 만들어 해결합니다.',
+    evidence: '지원이 끝난 라이브러리 대신 ROS와 Spring을 잇는 브릿지를 직접 만들었습니다. 메모리 문제가 생긴 서버는 기능 단위로 하나씩 옮겨 600MB에서 80MB로 줄였습니다.',
+    refs: ['welldone', 'tlounge'],
+  },
 ];
+const projectName = (slug: string) => projects.find((p) => p.slug === slug)?.name ?? slug;
 
 const skills = [
   { group: '언어', items: ['Python', 'Java', 'TypeScript'] },
@@ -84,6 +100,12 @@ const history = [
             <li>
               <h3>{s.title}</h3>
               <p>{s.body}</p>
+              <p class="evidence">{s.evidence}</p>
+              <p class="refs">
+                {s.refs.map((slug) => (
+                  <a class="draw acc" href={`/projects/${slug}/`}>{projectName(slug)} →</a>
+                ))}
+              </p>
             </li>
           ))}
         </ul>
@@ -197,6 +219,8 @@ const history = [
   .strengths li { border-top: 1px solid var(--ink); padding-top: 16px; display: grid; gap: 8px; align-content: start; }
   .strengths h3 { font-size: 17px; font-weight: 700; }
   .strengths p { color: var(--muted); font-size: 15.5px; line-height: 1.7; }
+  .strengths .evidence { color: var(--ink); font-size: 14.5px; line-height: 1.75; padding-left: 12px; border-left: 2px solid var(--line); }
+  .strengths .refs { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 14px; }
   @media (max-width: 820px) { .strengths { grid-template-columns: 1fr; } }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; }
   @media (max-width: 680px) { .two { grid-template-columns: 1fr; } }
